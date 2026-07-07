@@ -1,89 +1,187 @@
-# Shopzilla CSAT Prediction
+# 🛍️ Shopzilla CSAT Prediction
 
-Predicting e-commerce customer satisfaction (CSAT) scores from support-ticket
-interaction data, with a deployable Streamlit app for real-time scoring.
+> An end-to-end machine learning pipeline that predicts e-commerce customer satisfaction (CSAT) scores from support-ticket interaction data, with a trained XGBoost model served through an interactive Streamlit app.
 
-## Problem
+[![Python](https://img.shields.io/badge/Python-3.10-blue?logo=python)](https://img.shields.io/badge/Python-3.10-blue?logo=python) [![XGBoost](https://img.shields.io/badge/XGBoost-2.0-red?logo=xgboost)](https://img.shields.io/badge/XGBoost-2.0-red?logo=xgboost) [![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit)](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit) [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3-orange?logo=scikitlearn)](https://img.shields.io/badge/scikit--learn-1.3-orange?logo=scikitlearn) [![Status](https://img.shields.io/badge/Pipeline-Active-success)](https://img.shields.io/badge/Pipeline-Active-success)
 
-Shopzilla, an e-commerce platform, wants to flag support tickets likely to
-receive a **low CSAT score (1-5 scale)** before the customer survey comes
-back — so agents/supervisors can intervene early. This project builds a
-classifier over ~86K historical support tickets to predict that score from
-ticket metadata (channel, category, agent tenure, response time, etc.).
+---
 
-## Data
+## 📌 Project Overview
 
-- `data/eCommerce_Customer_support_data.csv` — 85,907 support tickets, 20 columns
-  (channel, category, agent details, timestamps, item price, customer remarks, CSAT score).
-- Target is heavily imbalanced: ~69% of tickets are scored 5, and score 2 is under 2%
-  of the data. This is called out explicitly in modeling decisions below.
+Shopzilla, an e-commerce platform, wants to flag support tickets likely to receive a **low CSAT score (1-5 scale)** before the post-interaction survey comes back, so agents and supervisors can intervene early. This project builds a classifier over ~86K historical support tickets to predict that score from ticket metadata — channel, category, agent tenure, response time, and customer remarks.
 
-## Approach
+**Key highlights:**
 
-1. **EDA** (`notebooks/01_eda.ipynb`) — distribution of CSAT by channel, category,
-   agent shift, and tenure; missing-value and duplicate audit; class imbalance analysis.
-2. **Feature engineering** — response time (`issue_responded - Issue_reported_at`),
-   customer remark length as a proxy for engagement, tenure bucket, item price.
-   High-cardinality identifier columns (order ID, customer city, agent name) were
-   dropped as they don't generalize.
-3. **Modeling** (`src/train.py`) — XGBoost classifier with `RandomizedSearchCV` +
-   stratified 5-fold CV, tuned for weighted F1 given the class imbalance.
-4. **Deployment** (`app/app.py`) — Streamlit app that loads the trained model and
-   scores a new ticket interactively.
+- End-to-end pipeline: raw ticket data → feature engineering → tuned XGBoost classifier → deployed app
+- Hyperparameter tuning via `RandomizedSearchCV` with stratified 5-fold cross-validation
+- Honest handling of severe class imbalance (69% of tickets score a 5) instead of an inflated accuracy claim
+- Interactive Streamlit app for real-time ticket scoring
+- Clean separation of EDA, modeling, and production code (notebooks vs. `src/`)
 
-## Results
+---
 
-On a 20% stratified hold-out set:
-
-| Metric | Score |
-|---|---|
-| Accuracy | ~0.70 |
-| Weighted F1 | ~0.61 |
-
-The model performs well on the dominant class (CSAT 5, recall ~0.98) but
-**struggles on minority classes (2, 3, 4)** — recall near zero for those, which
-is the honest, expected outcome of training on a dataset where those classes
-make up under 15% of rows combined. See `notebooks/02_modeling.ipynb` for the
-full confusion matrix and a discussion of why score-2/3/4 tickets are hard to
-separate with the available features, plus ideas for improving this
-(SMOTE/class-weighting, richer text features from `Customer Remarks` via
-embeddings, ordinal regression instead of multiclass classification).
-
-## Project structure
+## 🏗️ Architecture
 
 ```
+┌──────────────────────────────────────────────────────────────────┐
+│                     Support Ticket Data (CSV)                    │
+│                    85,907 rows × 20 columns                      │
+│                                                                    │
+│   ┌────────────┐    ┌───────────────────┐    ┌─────────────────┐ │
+│   │  Feature   │───▶│  XGBoost Classifier│───▶│  Streamlit App  │ │
+│   │ Engineering│    │  (RandomizedSearchCV│    │  (real-time     │ │
+│   │(src/train.py)│  │  + Stratified CV)  │    │   scoring)      │ │
+│   └────────────┘    └───────────────────┘    └─────────────────┘ │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 🛠️ Tech Stack
+
+| Tool                 | Purpose                                   |
+| -------------------- | ------------------------------------------ |
+| Python 3.10           | Core data processing & modeling            |
+| Pandas / NumPy        | Data cleaning & feature engineering        |
+| XGBoost               | Gradient-boosted classifier                |
+| scikit-learn          | Cross-validation, hyperparameter search    |
+| Matplotlib / Seaborn  | EDA visualizations                         |
+| Streamlit             | Interactive inference app                  |
+| Joblib                | Model serialization                        |
+
+---
+
+## 📁 Project Structure
+
+```
+Shopzilla-CSAT-Prediction/
+│
 ├── app/
 │   └── app.py                  # Streamlit inference app
+│
 ├── data/
-│   └── eCommerce_Customer_support_data.csv
+│   └── eCommerce_Customer_support_data.csv   # not tracked in git — see .gitignore
+│
 ├── models/
 │   └── csat_xgb.pkl            # trained model artifact (generated by src/train.py)
+│
 ├── notebooks/
-│   ├── 01_eda.ipynb
-│   └── 02_modeling.ipynb
+│   ├── 01_eda.ipynb            # exploratory data analysis
+│   └── 02_modeling.ipynb       # feature engineering & model development
+│
 ├── src/
-│   └── train.py                # end-to-end training script (data -> model)
+│   └── train.py                # end-to-end training script (data → model)
+│
 ├── requirements.txt
+├── .gitignore
 └── README.md
 ```
 
-## Running it
+---
 
-```bash
+## 📊 Pipeline Details
+
+### Feature Engineering
+
+- **Response time**: `issue_responded - Issue_reported_at`, in minutes
+- **Remark length**: character count of `Customer Remarks`, as an engagement proxy
+- **Tenure bucket, agent shift, channel, category**: encoded as categorical features (native XGBoost categorical support)
+- High-cardinality identifier columns (order ID, customer city, agent name) are dropped — they don't generalize to new tickets
+
+### Modeling
+
+- `xgb.XGBClassifier` with `enable_categorical=True`, tuned via `RandomizedSearchCV`
+- `StratifiedKFold` (5 splits) to preserve class ratios during cross-validation
+- Scored on **weighted F1** rather than raw accuracy, given the severe class imbalance
+
+### Class Distribution (target)
+
+| CSAT Score | % of tickets |
+| ---------- | ------------ |
+| 1          | 13.1%        |
+| 2          | 1.5%         |
+| 3          | 3.0%         |
+| 4          | 13.1%        |
+| 5          | 69.4%        |
+
+---
+
+## 🚀 How to Run Locally
+
+### Prerequisites
+
+- Python 3.10+
+- Git
+
+### Steps
+
+**1. Clone the repository**
+
+```
+git clone https://github.com/Kedarlimbalkar/Shopzilla-CSAT-Prediction.git
+cd Shopzilla-CSAT-Prediction
+```
+
+**2. Create a virtual environment and install dependencies**
+
+```
+python -m venv venv
+venv\Scripts\activate        # Windows
 pip install -r requirements.txt
+```
 
-# train the model from scratch
+**3. Train the model**
+
+```
 python src/train.py --data data/eCommerce_Customer_support_data.csv --out models/csat_xgb.pkl
+```
 
-# launch the app
+**4. Launch the Streamlit app**
+
+```
 streamlit run app/app.py
 ```
 
-## Known limitations
+Go to `http://localhost:8501`, fill in ticket details, and click **Predict CSAT**.
 
-- Class imbalance means the model is much better at spotting "very satisfied"
-  than distinguishing scores 2-4 from each other — flagged above rather than
-  hidden behind an inflated accuracy number.
-- Ticket metadata alone (no text modeling of `Customer Remarks`) leaves useful
-  signal on the table; a natural next step is adding sentiment/embedding
-  features from that free-text field.
+---
+
+## ✅ Sample Output
+
+On a 20% stratified hold-out set:
+
+| Metric        | Score |
+| ------------- | ----- |
+| Accuracy      | ~0.70 |
+| Weighted F1   | ~0.61 |
+| Recall (CSAT 5) | ~0.98 |
+
+The model performs strongly on the dominant class (CSAT 5) but **recall on minority classes (2, 3, 4) is near zero** — an honest limitation of learning from a dataset where those classes make up under 15% of rows combined, discussed further in `notebooks/02_modeling.ipynb`.
+
+---
+
+## 🔮 Future Improvements
+
+- [ ] Add text embeddings / sentiment features from `Customer Remarks` instead of raw length
+- [ ] Apply SMOTE or class-weighting to improve minority-class recall
+- [ ] Reframe as ordinal regression instead of multiclass classification
+- [ ] Add a `Dockerfile` for containerized deployment
+- [ ] Add CI (GitHub Actions) to run training + tests on every push
+- [ ] Deploy the Streamlit app to Streamlit Community Cloud
+
+---
+
+## 👤 Author
+
+**Kedar Limbalkar**
+
+- 📧 kedarlimbalkar@gmail.com
+- 💼 [LinkedIn](https://linkedin.com/in/kedar-limbalkar)
+- 🐙 [GitHub](https://github.com/Kedarlimbalkar)
+- 🌐 [Portfolio](https://kedarlimbalkar.in)
+
+---
+
+## 📄 License
+
+This project is open source and available under the MIT License.
